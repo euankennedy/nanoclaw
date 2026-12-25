@@ -185,3 +185,23 @@ it('delivers the SDK auth error to the channel instead of the generic notice', a
   expect(getUndeliveredMessages().map((row) => JSON.parse(row.content).text)).toEqual([AUTH_NOTICE]);
   expect(exchanges.map((e) => [e.result, e.status])).toEqual([[AUTH_NOTICE, 'error']]);
 });
+
+// FORK DELTA: the maxTurns cap has its own notice instead of the SDK's raw wording.
+it('reports a maxTurns stop as an error with the fork notice', async () => {
+  sdkMessages.push({ type: 'system', subtype: 'init', session_id: 'max-turns-session' });
+  sdkMessages.push({
+    type: 'result',
+    subtype: 'error_max_turns',
+    is_error: true,
+    errors: ['Reached maximum number of turns (20)'],
+  });
+  const provider = createProvider('claude');
+  provider.registerMemorySessionHook(MEMORY_SESSION_HOOK);
+  const results: unknown[] = [];
+  for await (const event of provider.query({ prompt: 'go', cwd: tmp }).events) {
+    if (event.type === 'result') results.push(event);
+  }
+  expect(results).toEqual([
+    { type: 'result', text: null, isError: true, error: 'Task stopped: maximum turns reached. Reply to continue.' },
+  ]);
+});

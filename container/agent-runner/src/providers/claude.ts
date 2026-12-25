@@ -208,6 +208,9 @@ const CLAUDE_CODE_AUTO_COMPACT_WINDOW = process.env.CLAUDE_CODE_AUTO_COMPACT_WIN
  */
 const STALE_SESSION_RE = /no conversation found|ENOENT.*\.jsonl|session.*not found/i;
 
+// FORK DELTA: shown when a turn hits the group's maxTurns cap.
+const MAX_TURNS_NOTICE = 'Task stopped: maximum turns reached. Reply to continue.';
+
 export class ClaudeProvider implements AgentProvider {
   private assistantName?: string;
   private mcp: ReturnType<typeof resolveClaudeMcpServers>;
@@ -368,6 +371,11 @@ export class ClaudeProvider implements AgentProvider {
           // (e.g. a non-retryable 403 billing_error) carry their message in
           // `errors[]` instead. Keep that actionable notice separate from
           // model output so the poll-loop can deliver it without scratchpad.
+          // FORK DELTA: friendly notice for the fork's per-group maxTurns cap.
+          if (message.subtype === 'error_max_turns') {
+            yield { type: 'result', text: null, isError: true, error: MAX_TURNS_NOTICE };
+            continue;
+          }
           const m = message as { result?: string; is_error?: boolean; errors?: string[] };
           const isError = m.is_error === true;
           // Some failures (e.g. an invalid API key) leave errors[] empty and put
@@ -412,8 +420,6 @@ export class ClaudeProvider implements AgentProvider {
           } else {
             yield { type: 'error', message: blocked.message, retryable: false, classification: blocked.classification };
           }
-        } else if (message.type === 'result' && (message as { subtype?: string }).subtype === 'error_max_turns') {
-          yield { type: 'result', text: 'Task stopped: maximum turns reached. Reply to continue.' };
         } else if (message.type === 'system' && (message as { subtype?: string }).subtype === 'compact_boundary') {
           const meta = (message as { compact_metadata?: { pre_tokens?: number } }).compact_metadata;
           const detail = meta?.pre_tokens ? ` (${meta.pre_tokens.toLocaleString()} tokens compacted)` : '';

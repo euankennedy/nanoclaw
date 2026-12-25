@@ -10,5 +10,8 @@ import { join } from 'node:path';
 export default function setup(): () => void {
   const dir = mkdtempSync(join(process.platform === 'win32' ? (process.env.TEMP ?? '.') : '/tmp', 'nc-run-'));
   process.env.TMPDIR = dir;
+  // zsh sources ~/.zshenv even for scripts. One that prepends to PATH (as Euan's does) puts the real
+  // onecli ahead of the stubs in the zsh tests, so point zsh at this empty dir (25 Dec 2026).
+  process.env.ZDOTDIR = dir;
   return () => rmSync(dir, { recursive: true, force: true });
 }

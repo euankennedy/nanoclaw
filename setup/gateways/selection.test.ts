@@ -110,7 +110,8 @@ describe('real detector probe', () => {
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'ignore'],
     });
-    expect(loud).toContain('WARN');
+    // FORK DELTA: pnpm 11+ no longer prints this WARN; the detection check below applies to both.
+    if (/^pnpm@10\./.test(packageManager)) expect(loud).toContain('WARN');
     expect(detectInstalledGateway(root)).toBe('fixture');
   });
 });
