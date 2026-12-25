@@ -281,6 +281,29 @@ mail-check and fireflies task prompts as they were. To roll back, delete
 - Each local commit trips the upgrade tripwire on the next start: validate, then
   `pnpm exec tsx scripts/upgrade-state.ts set`, then restart (`docs/upgrade-recovery.md`).
 
+## 2026.11.0 update notes (2026-12-25)
+
+Updated 2.4.0 → 2026.11.0 with the `/update-nanoclaw` controller (transaction
+`20261225120318-22c33944-ca36954d`, snapshot under `~/DevProjects/.nanoclaw-updates/f4f2273a/`;
+keep until the next update). Updates now follow release tags (`stable` channel).
+
+- **OneCLI gateway 1.45.0, CLI 2.11.0**: exactly the versions this NanoClaw supports. Do not
+  move either past the pins in `.claude/skills/add-onecli/versions.json`; OneCLI 2.x/3.x are
+  rewrites. Version is `ONECLI_VERSION` in `~/.onecli/.env`, next to the database's own password.
+- **Credentials are now granted per agent.** Existing agents kept all four. A new group gets only
+  the Anthropic key; add others with `onecli agents grants attach-secret --id <agent> --secret-id <secret>`
+  (`detach-secret` removes one).
+- **Going back to 2.4.0** also needs OneCLI 1.42.0 with its database restored from
+  `~/onecli-db-backup-20261225-233622-pre-1.45.sql` (`docs/onecli-upgrades.md` section 4) and the old CLI
+  (`~/.local/bin/onecli-1.5.0.bak`). The updater's rollback does not touch OneCLI. The vault's
+  encryption key exists only in the `onecli_app-data` Docker volume.
+- **maxTurns migration is now number 900**, clear of upstream's range (upstream took 026).
+- **Max-turns notice fixed** in `providers/claude.ts`: the old branch was unreachable, so users got
+  the SDK's raw wording.
+- **Tests**: `scripts/vitest-tmpdir.ts` sets `ZDOTDIR`, because `~/.zshenv` put the real `onecli`
+  ahead of test stubs; the pnpm WARN assertion in `setup/gateways/selection.test.ts` is skipped on pnpm 11+.
+- Pomni's own image is rebuilt automatically at startup when the base image changes.
+
 ## 2.4.0 update notes (2026-09-26)
 
 Updated from 2.1.19 → 2.4.0 via the upstream transactional `/update-nanoclaw`
@@ -310,13 +333,8 @@ Fork-local deltas that had to move during the merge:
   `ncl-…`).
 - **OneCLI gateway upgraded 1.36.0 → 1.41.0** (2026-09-26) by editing the
   image tag in `~/.onecli/docker-compose.yml` and `docker compose pull && up
-  -d`. Vault data lives in named volumes and survives. **1.42.0 since
-  2026-12-25** (host-enforcement bypass fix; version now set by `ONECLI_VERSION` in
-  `~/.onecli/.env`, next to the database's own password). ⚠️ On NanoClaw 2.4.0 do
-  NOT go past 1.42.0: 1.43 removes the secret-assignment API, and 1.44+ gives an
-  agent only the secrets granted to it, which 2.4.0 cannot do. NanoClaw 2026.11.0
-  needs exactly 1.45.0: move the gateway during that cutover, not before.
-  To go back from 1.42.0, restore the pre-1.42 database backup as well as the tag. Rollback:
+  -d`. Vault data lives in named volumes and survives. **Now 1.45.0**, see
+  the 2026.11.0 notes. Rollback:
   `ONECLI_VERSION`-style edit back to the old tag + `docker compose up -d`.
 - **⚠️ Upgrade tripwire re-stamp:** the 2.4.0 boot tripwire records the exact
   git commit at update-finish time. Any local commit after that makes the next
