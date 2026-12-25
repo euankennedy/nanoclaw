@@ -289,7 +289,7 @@ under `~/DevProjects/.nanoclaw-updates/f4f2273a/` — keep until the next update
 
 Fork-local deltas that had to move during the merge:
 
-- **maxTurns migration renumbered** `019` → `026-container-config-max-turns.ts`
+- **maxTurns migration renumbered** `019` → `026`, then `900-container-config-max-turns.ts` in 2026.11.0
   (upstream took 019–025). The DB identity is the migration *name*, which is
   unchanged — never rename it.
 - **Model pinned**: `NANOCLAW_DEFAULT_MODEL=claude-opus-4-8` in `.env` so the
