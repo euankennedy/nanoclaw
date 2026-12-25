@@ -310,9 +310,13 @@ Fork-local deltas that had to move during the merge:
   `ncl-…`).
 - **OneCLI gateway upgraded 1.36.0 → 1.41.0** (2026-09-26) by editing the
   image tag in `~/.onecli/docker-compose.yml` and `docker compose pull && up
-  -d`. Vault data lives in named volumes and survives. ⚠️ Do NOT upgrade past
-  1.41.x — OneCLI 1.43+ removes the agent-grant API this NanoClaw version
-  uses (see `.claude/skills/add-opencode/ONECLI-LEGACY.md`). Rollback:
+  -d`. Vault data lives in named volumes and survives. **1.42.0 since
+  2026-12-25** (host-enforcement bypass fix; version now set by `ONECLI_VERSION` in
+  `~/.onecli/.env`, next to the database's own password). ⚠️ On NanoClaw 2.4.0 do
+  NOT go past 1.42.0: 1.43 removes the secret-assignment API, and 1.44+ gives an
+  agent only the secrets granted to it, which 2.4.0 cannot do. NanoClaw 2026.11.0
+  needs exactly 1.45.0: move the gateway during that cutover, not before.
+  To go back from 1.42.0, restore the pre-1.42 database backup as well as the tag. Rollback:
   `ONECLI_VERSION`-style edit back to the old tag + `docker compose up -d`.
 - **⚠️ Upgrade tripwire re-stamp:** the 2.4.0 boot tripwire records the exact
   git commit at update-finish time. Any local commit after that makes the next
