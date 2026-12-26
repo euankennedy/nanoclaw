@@ -25,13 +25,15 @@ ensure_docker
 ensure_onecli
 
 # Resolve node. The launchd plist's PATH does not include nvm's bin dir, so
-# `node` is not on PATH here — source nvm to pick up the default version, and
-# fall back to the absolute path the plist historically used.
+# `node` is not on PATH here — source nvm to pick up the default version.
 if ! command -v node >/dev/null 2>&1; then
   export NVM_DIR="${NVM_DIR:-$HOME/.nvm}"
   # shellcheck disable=SC1091
   [ -s "$NVM_DIR/nvm.sh" ] && . "$NVM_DIR/nvm.sh" >/dev/null 2>&1 || true
 fi
-NODE_BIN="$(command -v node || echo "$HOME/.nvm/versions/node/v23.11.0/bin/node")"
+if ! NODE_BIN="$(command -v node)"; then
+  echo "service-run: no node found on PATH or through the nvm default (see .nvmrc)" >&2
+  exit 1
+fi
 
 exec "$NODE_BIN" "$SCRIPT_DIR/dist/index.js"
