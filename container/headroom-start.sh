@@ -8,6 +8,9 @@ set -e
 # (chopratejas/kompress-v2-base + ModernBERT) on every container boot — ~50
 # CDN fetches per spawn, uncached because containers are --rm. Rule-based and
 # cache-mode compression still run without it.
+# Headroom uploads anonymous usage summaries unless told not to.
+export HEADROOM_BEACON=off
+
 headroom proxy --host 127.0.0.1 --port 8787 --disable-kompress &
 
 # 0.39.x initializes its tokenizer/embedding runtime on boot — allow up to 30s.

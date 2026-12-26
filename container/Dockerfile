@@ -29,7 +29,7 @@ ARG INSTALL_CJK_FONTS=false
 # pinned in cli-tools.json so a skill can add one with a json-merge; Bun (the
 # runtime) is pinned here because it installs from a different source.
 ARG BUN_VERSION=1.4.4
-ARG HEADROOM_VERSION=0.40.0
+ARG HEADROOM_VERSION=0.46.0
 
 # ---- System dependencies -----------------------------------------------------
 # tini: correct PID 1 / signal forwarding so outbound.db writes finalize on
@@ -145,6 +145,31 @@ RUN npm install -g npm@${NPM_VERSION}
 COPY cli-tools.json install-cli-tools.sh /tmp/
 RUN --mount=type=cache,target=/root/.cache/pnpm \
     sh /tmp/install-cli-tools.sh /tmp/cli-tools.json
+
+# ---- Socket Firewall (sfw) ---------------------------------------------------
+# Local customization: package managers run through sfw, as on the host. It
+# screens downloads against Socket's malware feed. The binary is pinned by
+# checksum; take new values from github.com/SocketDev/sfw-free/releases.
+# PATH is set after the pinned CLIs above, so this covers what agents install
+# at runtime and the per-group image builds (install_packages).
+ARG SFW_VERSION=1.16.1
+ARG SFW_SHA256_ARM64=2e49fcb3246093983bb3468abf392d74f6883de6c40658842d84f4ffc8d42a4e
+ARG SFW_SHA256_X86_64=302353af088475ef0aa85afaffe67ef42bd564c437208c92c6a753bc3c4c901d
+RUN case "$(uname -m)" in \
+      aarch64) arch=arm64; sum="${SFW_SHA256_ARM64}" ;; \
+      x86_64) arch=x86_64; sum="${SFW_SHA256_X86_64}" ;; \
+      *) echo "sfw: unsupported architecture $(uname -m)" >&2; exit 1 ;; \
+    esac \
+    && mkdir -p /opt/sfw/shims \
+    && curl -fsSL -o /opt/sfw/sfw "https://github.com/SocketDev/sfw-free/releases/download/v${SFW_VERSION}/sfw-free-linux-${arch}" \
+    && echo "${sum}  /opt/sfw/sfw" | sha256sum -c - \
+    && chmod 0755 /opt/sfw/sfw \
+    && ln -s /opt/sfw/sfw /usr/local/bin/sfw
+COPY sfw-shim.sh /opt/sfw/shim.sh
+RUN chmod 0755 /opt/sfw/shim.sh \
+    && for name in pnpm pn pnx pnpx npm npx yarn pip pip3 uv cargo; do ln -s ../shim.sh "/opt/sfw/shims/$name"; done \
+    && echo 'case ":$PATH:" in *:/opt/sfw/shims:*) ;; *) PATH="/opt/sfw/shims:$PATH" ;; esac; export PATH' > /etc/profile.d/sfw.sh
+ENV PATH="/opt/sfw/shims:$PATH"
 
 # ---- ncl CLI wrapper ----------------------------------------------------------
 # Actual script lives in the mounted source at /app/src/cli/ncl.ts.

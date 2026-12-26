@@ -34,7 +34,7 @@ No service restart needed — OneCLI injects credentials per-request.
 [Headroom](https://github.com/chopratejas/headroom) runs as a sidecar inside every agent container, compressing LLM context before it reaches the Anthropic API.
 
 **Modified files:**
-- `container/Dockerfile` — adds Python venv, installs `headroom-ai[proxy]` (`HEADROOM_VERSION` ARG, 0.40.0 as of 2026-10-08; the `[proxy]` extra resolves its own deps — don't go back to `--no-deps` + hand-pinned lists)
+- `container/Dockerfile` — adds Python venv, installs `headroom-ai[proxy]` (`HEADROOM_VERSION` ARG, 0.46.0 as of 2026-12-26; the `[proxy]` extra resolves its own deps — don't go back to `--no-deps` + hand-pinned lists)
 - `container/headroom-start.sh` — new startup script: launches headroom with `--disable-kompress` (see below), waits for health (up to 30s; 0.40.0 is healthy in ~2s), sets `ANTHROPIC_BASE_URL=http://localhost:8787`, then execs the agent runner
 - `src/container-runner.ts` — one-line change in the agent `ContainerSpec` (search for `headroom-start.sh`, ~line 1300 in the spec-composition function): `args: ['exec bash /app/headroom-start.sh']` instead of `exec bun run /app/src/index.ts`. Since the 2.3.0 driver seam this lives in the spec, not in the old `buildContainerArgs`.
 - `src/container-runner.test.ts` — the "splits PID 1" assertion expects the headroom entrypoint (fork-local).
@@ -69,6 +69,31 @@ To verify headroom is receiving traffic (since 2.3.0 containers are named `ncl-�
 docker exec $(docker ps --filter label=nanoclaw-session --format '{{.Names}}' | head -1) \
   curl -s --noproxy localhost http://localhost:8787/stats | python3 -m json.tool
 ```
+
+**Usage upload off (2026-12-26):** headroom uploads anonymous usage summaries by
+default; `headroom-start.sh` sets `HEADROOM_BEACON=off`. 0.46.0 defaults to
+`cache` mode: earlier turns are sent unchanged, only the newest turn is compressed.
+
+## Socket Firewall (sfw) in the agent image
+
+Package managers in agent containers run through [sfw](https://github.com/SocketDev/sfw-free),
+matching the shell aliases on the host: `pnpm`, `pn`, `pnx`, `pnpx`, `npm`, `npx`,
+`yarn`, `pip`, `pip3`, `uv`, `cargo` (the last two are not installed in the image).
+
+- `container/Dockerfile` — installs the sfw binary, pinned by version and SHA-256 per
+  architecture, and puts `/opt/sfw/shims` first on `PATH` (and in `/etc/profile.d` for login shells).
+- `container/sfw-shim.sh` — the wrapper behind every name. Wrappers, not aliases: aliases
+  do not reach scripts. It passes sfw the full path of the real tool, so it cannot loop.
+- Per-group image builds (`install_packages`) go through it too. The pinned CLIs in the base image do not.
+
+**Limitation:** sfw replaces `HTTPS_PROXY` for what it launches, so programs started through
+`npx`, `pnpm dlx` or `npm run` bypass OneCLI and get no credentials (checked: 200 direct, 401
+through `npx`). An MCP server that needs a OneCLI credential must be installed first
+(`install_packages`) and run by its own command, not with `npx`.
+
+**Not covered:** `bun install`, `python -m pip`.
+
+**Rollback images (2026-12-26):** `nanoclaw-agent-v2-f4f2273a:rollback-hr040` and `:rollback-hr040-pomni`.
 
 ## Service management scripts
 
